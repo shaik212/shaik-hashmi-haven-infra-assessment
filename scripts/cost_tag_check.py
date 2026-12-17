@@ -26,12 +26,46 @@ import json
 import sys
 
 
+REQUIRED_TAG = "landlord_account_id"
+CHECKED_ACTIONS = {"create", "update"}
+
+
+def find_untagged(plan: dict) -> list[str]:
+    """Return the address of each checked resource missing REQUIRED_TAG, once each, in plan order."""
+    missing = {}  # keyed by address, so a resource is never reported twice
+    for resource in plan.get("resource_changes") or []:
+        change = resource["change"]
+        if CHECKED_ACTIONS.isdisjoint(change["actions"]):
+            continue
+
+        after = change.get("after") or {}
+        if "tags" not in after:
+            continue
+
+        tags = (after["tags_all"] if "tags_all" in after else after["tags"]) or {}
+        value = tags.get(REQUIRED_TAG)
+        if value is None or not str(value).strip():
+            missing[resource["address"]] = True
+    return list(missing)
+
+
 def check_plan(plan_path: str) -> int:
     """
     Returns an exit code: 0 if every taggable resource being created/changed has a non-blank
     `landlord_account_id`, non-zero otherwise.
     """
-    raise NotImplementedError("Implement this.")
+    with open(plan_path, encoding="utf-8") as f:
+        plan = json.load(f)
+
+    missing = find_untagged(plan)
+    if not missing:
+        print(f"OK: every checked resource has a {REQUIRED_TAG} tag")
+        return 0
+
+    print(f"FAIL: {len(missing)} resource(s) missing a {REQUIRED_TAG} tag:")
+    for address in missing:
+        print(f"  - {address}")
+    return 1
 
 
 if __name__ == "__main__":
