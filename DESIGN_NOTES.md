@@ -41,4 +41,16 @@ sandbox: the process still runs with the user's own permissions.
 
 ## Any other decision with a non-obvious alternative
 
-<!-- Your answer here -->
+**Blank landlord accounts are denied explicitly.** The obvious access check is just
+`property.landlord_account_id == actor.landlord_account_id`. But two blank IDs are equal, so bad
+data on both sides would have allowed access to a screening report. I deny a blank account before
+comparing, and a test covers it.
+
+**Liveness and readiness use different endpoints.** Pointing both probes at `/ready` would also
+have got the pod running. But `/ready` fails when the config can't be loaded, so a config or
+permission problem would make Kubernetes keep restarting a healthy process. Liveness uses
+`/healthz`, so that kind of problem only takes the pod out of the Service until it clears.
+
+**The tag check accepts any non-blank `landlord_account_id`.** Checking the value against real
+accounts would catch typos such as `la-01`, but the plan has no list of valid accounts. I kept to
+the stated rule and raised the question in `ASK.md`.
